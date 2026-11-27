@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: hk-stock-similarity
+    runtime: python
+    plan: free
+    buildCommand: ""
+    startCommand: python3 web_app.py
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: HOST
+        value: 0.0.0.0

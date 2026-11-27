@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>港股 K 線相似度比對系統（網頁版）</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-2: #1c222b;
+    --border: #2a3340;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #38bdf8;
+    --accent-2: #2563eb;
+    --up: #26a69a;
+    --down: #ef5350;
+    --ema10: #f59e0b;
+    --ema20: #38bdf8;
+    --kdj-k: #f8fafc;
+    --kdj-d: #f59e0b;
+    --kdj-j: #c084fc;
+    --s-peak: #22d3ee;
+    --s-trough: #4ade80;
+    --h-peak: #f472b6;
+    --h-trough: #fb923c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Helvetica Neue", sans-serif;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .brand h1 { margin: 0; font-size: 16px; font-weight: 700; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .badge.ok { color: var(--up); border-color: rgba(38,166,154,0.4); }
+  .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  button, select, input, textarea { font-family: inherit; font-size: 13px; }
+  .btn {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .btn:hover { background: #262f3d; border-color: #3f4b5e; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--accent-2); border-color: #3b82f6; color: #fff; font-weight: 600; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-sm { padding: 4px 9px; font-size: 12px; }
+
+  .input, .select, .textarea {
+    padding: 6px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #0b0f14;
+    color: var(--text);
+    outline: none;
+  }
+  .input:focus, .select:focus, .textarea:focus { border-color: var(--accent); }
+
+  /* Query Bar */
+  .query-bar {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    padding: 11px 16px;
+    background: #11161d;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; position: relative; }
+  .field label { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .autocomplete-list {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 60;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    max-height: 240px;
+    overflow-y: auto;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    display: none;
+  }
+  .autocomplete-item {
+    padding: 6px 10px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .autocomplete-item:hover { background: #263142; }
+  .autocomplete-code { color: var(--accent); font-family: ui-monospace, monospace; }
+
+  /* Progress banner */
+  .progress-bar-wrap {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+    background: #142233;
+    border-bottom: 1px solid #1e3a5f;
+    font-size: 12px;
+    flex-wrap: wrap;
+  }
+  .progress-track {
+    flex: 1;
+    min-width: 160px;
+    max-width: 340px;
+    height: 8px;
+    background: #0b121c;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #2563eb, #38bdf8);
+    transition: width 0.25s;
+  }
+
+  /* Filter Panel */
+  .filter-section { background: var(--panel); border-bottom: 1px solid var(--border); }
+  .filter-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    cursor: pointer;
+    user-select: none;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .filter-header:hover { background: var(--panel-2); }
+  .filter-tabs {
+    display: flex;
+    gap: 6px;
+    padding: 0 0 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    padding: 5px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .tab-btn.active {
+    background: rgba(56,189,248,0.14);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .filter-body { padding: 10px 16px 14px; display: none; }
+  .filter-body.open { display: block; }
+  .filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 10px;
+  }
+  .filter-card {
+    background: #0f141b;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .filter-card.active-filter {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(56,189,248,0.25);
+  }
+  .filter-card-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .col-tag {
+    font-family: ui-monospace, monospace;
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #212a38;
+    color: var(--accent);
+    margin-right: 4px;
+  }
+  .filter-clear-one {
+    font-size: 11px;
+    color: var(--muted);
+    cursor: pointer;
+    border: none;
+    background: none;
+    padding: 0;
+  }
+  .filter-clear-one:hover { color: var(--down); }
+  .chip-list { display: flex; flex-wrap: wrap; gap: 4px; max-height: 112px; overflow-y: auto; }
+  .chip {
+    padding: 2px 7px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 11px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .chip:hover { border-color: #4b5563; color: var(--text); }
+  .chip.selected { background: rgba(56,189,248,0.2); border-color: var(--accent); color: #fff; }
+  .range-row { display: flex; align-items: center; gap: 6px; }
+  .range-row input { width: 100%; padding: 4px 6px; font-size: 12px; }
+  .mini-search { width: 100%; padding: 3px 6px; font-size: 11px; }
+  .quick-k-btns { display: flex; gap: 4px; }
+
+  /* Main workspace layout */
+  .workspace {
+    display: grid;
+    grid-template-columns: 455px 1fr;
+    min-height: calc(100vh - 170px);
+  }
+  @media (max-width: 1120px) {
+    .workspace { grid-template-columns: 1fr; }
+    .results-pane { max-height: 360px !important; border-right: none !important; border-bottom: 1px solid var(--border); }
+    .charts-pane { max-height: none !important; }
+  }
+
+  /* Results Table */
+  .results-pane {
+    border-right: 1px solid var(--border);
+    background: #10151c;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 140px);
+  }
+  .results-summary {
+    padding: 8px 12px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .results-scroll { overflow: auto; flex: 1; }
+  table.res-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  table.res-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--panel);
+    color: var(--accent);
+    font-weight: 600;
+    padding: 7px 6px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  table.res-table thead th.num { text-align: right; }
+  table.res-table thead th.ctr { text-align: center; }
+  table.res-table tbody tr {
+    cursor: pointer;
+    border-bottom: 1px solid #1b222c;
+    transition: background 0.1s;
+  }
+  table.res-table tbody tr:hover { background: #192230; }
+  table.res-table tbody tr.selected { background: #1d3557; color: #fff; }
+  table.res-table tbody td { padding: 6px 6px; }
+  table.res-table tbody td.num { text-align: right; font-family: ui-monospace, monospace; }
+  table.res-table tbody td.ctr { text-align: center; }
+  .tag-pos { color: #5eead4; font-weight: 600; }
+  .tag-neg { color: #fca5a5; font-weight: 600; }
+  .tag-eq  { color: #fcd34d; }
+
+  /* Charts Pane */
+  .charts-pane {
+    padding: 10px 14px 24px;
+    overflow-y: auto;
+    max-height: calc(100vh - 140px);
+  }
+  .charts-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .legend-inline {
+    display: flex;
+    gap: 10px;
+    font-size: 11px;
+    color: var(--muted);
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .toolbar-controls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .toggle-lbl {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--text);
+    cursor: pointer;
+    user-select: none;
+  }
+  .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .charts-grid.single { grid-template-columns: 1fr; }
+  @media (max-width: 1320px) { .charts-grid { grid-template-columns: 1fr; } }
+
+  .chart-column {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .chart-col-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 5px;
+    flex-wrap: wrap;
+  }
+  .chart-col-title { font-weight: 700; font-size: 14px; }
+  .chart-col-sub { font-size: 11px; color: var(--muted); }
+  .sim-pill {
+    font-family: ui-monospace, monospace;
+    font-weight: 700;
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(38,166,154,0.18);
+    color: #5eead4;
+  }
+  .chart-box {
+    background: #0b0f14;
+    border: 1px solid #222a35;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .chart-infobar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 10px;
+    background: #111822;
+    border-bottom: 1px solid #1e2733;
+    font-size: 12px;
+    min-height: 26px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .chart-infobar .name { font-weight: 600; color: #cbd5e1; font-size: 11px; }
+  .chart-infobar .hover-readout {
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .price-up { color: var(--up); font-weight: 600; }
+  .price-down { color: var(--down); font-weight: 600; }
+  canvas.chart-canvas { display: block; width: 100%; cursor: crosshair; touch-action: pan-y; }
+
+  /* Record Detail Card */
+  .detail-card {
+    margin-top: 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px 14px;
+  }
+  .detail-card h3 { margin: 0 0 8px 0; font-size: 13px; color: var(--accent); }
+  .detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    gap: 5px 12px;
+    font-size: 12px;
+  }
+  .detail-kv { display: flex; gap: 6px; border-bottom: 1px dashed #222b36; padding: 3px 0; }
+  .detail-k { color: var(--muted); min-width: 84px; flex-shrink: 0; }
+  .detail-v { color: var(--text); word-break: break-word; }
+  .detail-notes {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    display: grid;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .empty-state { padding: 44px 20px; text-align: center; color: var(--muted); }
+  .spinner {
+    display: inline-block;
+    width: 13px;
+    height: 13px;
+    border: 2px solid rgba(255,255,255,0.25);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>港股 K 線相似度比對系統</h1>
+    <span class="badge" id="sheetBadge">載入中...</span>
+    <span class="badge" id="cacheBadge">快取檢查中...</span>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-sm" id="btnPreload" title="預先下載全部港股及恒指歷史數據到伺服器快取，之後比對只需約 1 秒">預先下載全部股價快取</button>
+    <label class="btn btn-sm" style="cursor:pointer;">
+      上傳更新版 Excel (.xlsx)
+      <input type="file" id="xlsxUpload" accept=".xlsx" style="display:none" />
+    </label>
+  </div>
+</header>
+
+<div class="progress-bar-wrap" id="progressWrap">
+  <span id="progressText">下載中...</span>
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  <span id="progressPct" style="font-family: ui-monospace, monospace;">0%</span>
+</div>
+
+<div class="query-bar">
+  <div class="field">
+    <label>查詢日期 (前 3 個月 K 線)</label>
+    <input type="date" id="queryDate" class="input" style="width: 150px;" />
+  </div>
+  <div class="field" style="width: 225px;">
+    <label>股票編號 / 名稱 (如 0700、騰訊)</label>
+    <input type="text" id="queryStock" class="input" value="0700" placeholder="輸入編號或中文名稱..." autocomplete="off" />
+    <div class="autocomplete-list" id="acList"></div>
+  </div>
+  <div class="field">
+    <label>相似度算法</label>
+    <select id="simMode" class="select">
+      <option value="composite">綜合形態 (價格+EMA+KDJ+成交量)</option>
+      <option value="recent_weighted">近期加權 (最後 20 日重點比對)</option>
+      <option value="price_only">純 K 線走勢 (收市價與高低點)</option>
+    </select>
+  </div>
+  <div class="field">
+    <label>顯示結果數</label>
+    <select id="topN" class="select">
+      <option value="30">前 30 筆</option>
+      <option value="50">前 50 筆</option>
+      <option value="100" selected>前 100 筆</option>
+      <option value="200">前 200 筆</option>
+    </select>
+  </div>
+  <div class="field" style="flex-direction: row; align-items: center; gap: 6px; padding-bottom: 6px;">
+    <input type="checkbox" id="excludeSameDay" />
+    <label for="excludeSameDay" style="font-size: 12px; color: var(--text); cursor: pointer;">排除同股同日</label>
+  </div>
+  <button class="btn btn-primary" id="btnSearch" style="height: 33px; padding: 0 18px;">開始比對</button>
+</div>
+
+<!-- Collapsible Filter Panel for Columns A, C-K, Q-Y, AA-AF -->
+<div class="filter-section">
+  <div class="filter-header" id="filterToggle">
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <strong id="filterToggleArrow">▸ 條件篩選（Column A、C–K、Q–Y、AA–AF）</strong>
+      <span class="badge" id="activeFilterCount">未設定篩選</span>
+      <span class="badge ok" id="matchCountBadge">符合：— 筆</span>
+    </div>
+    <div style="display:flex; gap:8px;" onclick="event.stopPropagation()">
+      <button class="btn btn-sm" id="btnResetFilters">清除全部篩選</button>
+    </div>
+  </div>
+  <div class="filter-body" id="filterBody">
+    <div class="filter-tabs" id="filterTabs"></div>
+    <div class="filter-grid" id="filterGrid"></div>
+  </div>
+</div>
+
+<!-- Main Workspace -->
+<div class="workspace">
+  <!-- Left: Ranked Results Table -->
+  <div class="results-pane">
+    <div class="results-summary">
+      <span id="resultsInfo">輸入日期與股票編號後按「開始比對」</span>
+      <span id="elapsedInfo"></span>
+    </div>
+    <div class="results-scroll" id="resultsList">
+      <div class="empty-state">
+        尚未執行比對。<br/><br/>
+        小貼士：首次啟動建議先按右上角「預先下載全部股價快取」，下載完成後比對全部記錄只需約 1 秒。<br/>
+        查詢今日日期會自動抓取盤中最新即時 K 線。
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Charts + Record Metadata -->
+  <div class="charts-pane">
+    <div class="charts-toolbar">
+      <div class="legend-inline">
+        <span style="color:var(--up)">■ 升(綠)</span>
+        <span style="color:var(--down)">■ 跌(紅)</span>
+        <span style="color:var(--ema10)">━ 10EMA</span>
+        <span style="color:var(--ema20)">━ 20EMA</span>
+        <span style="color:var(--kdj-k)">━ K</span>
+        <span style="color:var(--kdj-d)">━ D</span>
+        <span style="color:var(--kdj-j)">━ J</span>
+        <span style="color:var(--s-peak)">┆ 股頂</span>
+        <span style="color:var(--s-trough)">┆ 股底</span>
+        <span style="color:var(--h-peak)">┆ 市頂</span>
+        <span style="color:var(--h-trough)">┆ 市底</span>
+      </div>
+      <div class="toolbar-controls">
+        <label class="toggle-lbl">
+          <input type="checkbox" id="toggleSwings" checked />
+          顯示股頂/股底/市頂/市底
+        </label>
+        <button class="btn btn-sm" id="btnViewCompare">並排對比</button>
+        <button class="btn btn-sm" id="btnViewSingle">只看歷史放大</button>
+      </div>
+    </div>
+
+    <div class="charts-grid" id="chartsGrid">
+      <!-- Left Column: Query Stock -->
+      <div class="chart-column" id="queryChartCol">
+        <div class="chart-col-header">
+          <div>
+            <div class="chart-col-title" id="queryColTitle">目標個股（前 3 個月）</div>
+            <div class="chart-col-sub" id="queryColSub">輸入日期與股票後顯示</div>
+          </div>
+        </div>
+        <div class="chart-box">
+          <div class="chart-infobar">
+            <span class="name" id="qStockName">個股 K 線 · 10EMA · 20EMA · 成交量 · KDJ</span>
+            <span class="hover-readout" id="qStockReadout"></span>
+          </div>
+          <canvas class="chart-canvas" id="qStockCanvas"></canvas>
+        </div>
+        <div class="chart-box">
+          <div class="chart-infobar">
+            <span class="name">恒生指數 (^HSI) 同期走勢 · 10EMA · 20EMA · KDJ</span>
+            <span class="hover-readout" id="qHsiReadout"></span>
+          </div>
+          <canvas class="chart-canvas" id="qHsiCanvas"></canvas>
+        </div>
+      </div>
+
+      <!-- Right Column: Selected Historical Match (+10 trading days) -->
+      <div class="chart-column" id="matchChartCol">
+        <div class="chart-col-header">
+          <div>
+            <div class="chart-col-title" id="matchColTitle">歷史相似記錄（前 3 個月 + 後 10 交易日）</div>
+            <div class="chart-col-sub" id="matchColSub">點選左側排名列表載入圖表</div>
+          </div>
+          <span class="sim-pill" id="matchSimPill" style="display:none;"></span>
+        </div>
+        <div class="chart-box">
+          <div class="chart-infobar">
+            <span class="name" id="mStockName">個股 K 線 · 10EMA · 20EMA · 成交量 · KDJ</span>
+            <span class="hover-readout" id="mStockReadout"></span>
+          </div>
+          <canvas class="chart-canvas" id="mStockCanvas"></canvas>
+        </div>
+        <div class="chart-box">
+          <div class="chart-infobar">
+            <span class="name">恒生指數 (^HSI) 同期走勢 · 10EMA · 20EMA · KDJ</span>
+            <span class="hover-readout" id="mHsiReadout"></span>
+          </div>
+          <canvas class="chart-canvas" id="mHsiCanvas"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Selected Historical Record Details -->
+    <div class="detail-card" id="detailCard" style="display:none;">
+      <h3 id="detailTitle">Google Sheet 記錄詳情</h3>
+      <div class="detail-grid" id="detailGrid"></div>
+      <div class="detail-notes" id="detailNotes"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== Global State ====================
+let META = null;
+let FILTERS = {};
+let ACTIVE_TAB = "group_ck";
+let SEARCH_RESULTS = [];
+let SELECTED_RANK = null;
+let VIEW_MODE = "compare";
+let SHOW_SWINGS = true;
+let PRELOAD_TIMER = null;
+
+const CHARTS = {
+  query: { stockBars: [], hsiBars: [], markerDate: null, swingMarkers: [], hoverIdx: -1 },
+  match: { stockBars: [], hsiBars: [], markerDate: null, swingMarkers: [], hoverIdx: -1 },
+};
+
+// ==================== Init ====================
+async function init() {
+  const resp = await fetch("/api/meta");
+  META = await resp.json();
+
+  document.getElementById("queryDate").value = META.today || new Date().toISOString().slice(0, 10);
+  document.getElementById("sheetBadge").textContent =
+    `記錄：${META.total_records.toLocaleString()} 筆 (${META.min_date} ~ ${META.max_date})`;
+  updateCacheBadge(META.cached_stocks, META.total_stocks);
+  document.getElementById("matchCountBadge").textContent =
+    `符合：${META.total_records.toLocaleString()} / ${META.total_records.toLocaleString()} 筆`;
+
+  renderFilterTabs();
+  renderFilterGrid();
+  setupAutocomplete();
+  bindEvents();
+  setupCanvasHover("query", "qStockCanvas", "qHsiCanvas");
+  setupCanvasHover("match", "mStockCanvas", "mHsiCanvas");
+  pollPreloadStatus();
+}
+
+function updateCacheBadge(cached, total) {
+  const el = document.getElementById("cacheBadge");
+  el.textContent = `伺服器快取：${cached} / ${total} 隻`;
+  el.className = cached >= total && total > 0 ? "badge ok" : "badge";
+}
+
+// ==================== Autocomplete ====================
+function setupAutocomplete() {
+  const input = document.getElementById("queryStock");
+  const list = document.getElementById("acList");
+
+  input.addEventListener("input", () => {
+    const q = input.value.trim().toLowerCase();
+    if (!q || !META) { list.style.display = "none"; return; }
+    const qNum = q.replace(/^0+/, "");
+    const matches = META.stocks.filter(s =>
+      s.code.toLowerCase().includes(q) ||
+      s.code.replace(/^0+/, "").includes(qNum) ||
+      s.name.toLowerCase().includes(q)
+    ).slice(0, 15);
+    if (!matches.length) { list.style.display = "none"; return; }
+    list.innerHTML = matches.map(s => `
+      <div class="autocomplete-item" data-code="${s.code}">
+        <span>${escapeHtml(s.name)}</span>
+        <span class="autocomplete-code">${s.ticker}</span>
+      </div>
+    `).join("");
+    list.style.display = "block";
+  });
+
+  list.addEventListener("click", (e) => {
+    const item = e.target.closest(".autocomplete-item");
+    if (!item) return;
+    input.value = item.dataset.code;
+    list.style.display = "none";
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#queryStock") && !e.target.closest("#acList")) {
+      list.style.display = "none";
+    }
+  });
+}
+
+// ==================== Filters UI (A, C-K, Q-Y, AA-AF) ====================
+function isFilterActive(col) {
+  const v = FILTERS[col];
+  if (!v) return false;
+  if (Array.isArray(v)) return v.length > 0;
+  if (typeof v === "object") {
+    return (v.dates && v.dates.trim() !== "") ||
+           (v.start && v.start.trim() !== "") ||
+           (v.end && v.end.trim() !== "") ||
+           (v.min !== undefined && v.min !== "") ||
+           (v.max !== undefined && v.max !== "") ||
+           (v.text && v.text.trim() !== "") ||
+           Boolean(v.non_empty_only);
+  }
+  return false;
+}
+
+function renderFilterTabs() {
+  const tabsEl = document.getElementById("filterTabs");
+  tabsEl.innerHTML = META.filter_groups.map(g => {
+    const activeCount = g.fields.filter(f => isFilterActive(f.col)).length;
+    const badge = activeCount ? ` (${activeCount})` : "";
+    return `<button class="tab-btn ${g.id === ACTIVE_TAB ? "active" : ""}" data-tab="${g.id}">${escapeHtml(g.title)}${badge}</button>`;
+  }).join("");
+
+  tabsEl.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      ACTIVE_TAB = btn.dataset.tab;
+      renderFilterTabs();
+      renderFilterGrid();
+    });
+  });
+}
+
+function renderFilterGrid() {
+  const group = META.filter_groups.find(g => g.id === ACTIVE_TAB);
+  const grid = document.getElementById("filterGrid");
+  if (!group) return;
+
+  grid.innerHTML = group.fields.map(f => {
+    const active = isFilterActive(f.col);
+    let inner = "";
+
+    if (f.type === "date_range") {
+      const cur = FILTERS[f.col] || {};
+      inner = `
+        <div style="font-size:11px; color:var(--muted);">指定日期（每行一個，可直接貼上 2024,03,21）:</div>
+        <textarea class="textarea" rows="3" data-dates-col="${f.col}" placeholder="2024,03,21&#10;2026,01,02" style="width:100%; font-family:ui-monospace,monospace; font-size:12px;">${escapeHtml(cur.dates || "")}</textarea>
+        <div style="font-size:11px; color:var(--muted);">或日期範圍 (${f.min} ~ ${f.max}):</div>
+        <div class="range-row">
+          <input type="text" class="input" data-drange-col="${f.col}" data-bound="start" placeholder="開始 (YYYY-MM-DD)" value="${escapeAttr(cur.start || "")}" />
+          <span style="color:var(--muted)">~</span>
+          <input type="text" class="input" data-drange-col="${f.col}" data-bound="end" placeholder="結束 (YYYY-MM-DD)" value="${escapeAttr(cur.end || "")}" />
+        </div>
+      `;
+    } else if (f.type === "multi_select") {
+      const selected = new Set(FILTERS[f.col] || []);
+      const showSearch = f.options.length > 10;
+      const quickK = f.col === "K" ? `
+        <div class="quick-k-btns">
+          <button class="btn btn-sm" data-quick-k="+ve">+ve 全部</button>
+          <button class="btn btn-sm" data-quick-k="eq">eq 全部</button>
+          <button class="btn btn-sm" data-quick-k="-ve">-ve</button>
+        </div>` : "";
+      const searchBox = showSearch ? `<input type="text" class="input mini-search" placeholder="搜尋選項..." data-filter-search="${f.col}" />` : "";
+      const emptyChip = f.empty_count > 0
+        ? `<span class="chip ${selected.has("__EMPTY__") ? "selected" : ""}" data-col="${f.col}" data-val="__EMPTY__">(空白) (${f.empty_count})</span>`
+        : "";
+      const chips = f.options.map(o => `
+        <span class="chip ${selected.has(o.value) ? "selected" : ""}" data-col="${f.col}" data-val="${escapeAttr(o.value)}" title="${escapeAttr(o.value)} (${o.count})">
+          ${escapeHtml(o.value)} <span style="opacity:.6">(${o.count})</span>
+        </span>
+      `).join("");
+      inner = `${quickK}${searchBox}<div class="chip-list" data-chiplist="${f.col}">${chips}${emptyChip}</div>`;
+    } else if (f.type === "number_range" || f.type === "percent_range") {
+      const cur = FILTERS[f.col] || {};
+      const unit = f.type === "percent_range" ? "%" : "";
+      inner = `
+        <div class="range-row">
+          <input type="number" step="any" class="input" data-range-col="${f.col}" data-bound="min" placeholder="最小 (${f.min}${unit})" value="${cur.min ?? ""}" />
+          <span style="color:var(--muted)">~</span>
+          <input type="number" step="any" class="input" data-range-col="${f.col}" data-bound="max" placeholder="最大 (${f.max}${unit})" value="${cur.max ?? ""}" />
+        </div>
+      `;
+    } else if (f.type === "text") {
+      const cur = FILTERS[f.col] || {};
+      inner = `
+        <input type="text" class="input" data-text-col="${f.col}" placeholder="關鍵字搜尋..." value="${escapeAttr(cur.text || "")}" />
+        <label style="font-size:11px; color:var(--muted); display:flex; align-items:center; gap:5px; cursor:pointer;">
+          <input type="checkbox" data-nonempty-col="${f.col}" ${cur.non_empty_only ? "checked" : ""} />
+          只顯示有填寫 Note (${f.non_empty_count} 筆)
+        </label>
+      `;
+    }
+
+    return `
+      <div class="filter-card ${active ? "active-filter" : ""}" data-card-col="${f.col}">
+        <div class="filter-card-title">
+          <span><span class="col-tag">${f.col}</span>${escapeHtml(f.label)}</span>
+          ${active ? `<button class="filter-clear-one" data-clear-col="${f.col}">清除</button>` : ""}
+        </div>
+        ${inner}
+      </div>
+    `;
+  }).join("");
+
+  // Column A multi-line dates & range
+  grid.querySelectorAll("[data-dates-col]").forEach(ta => {
+    ta.addEventListener("input", debounce(() => {
+      const col = ta.dataset.datesCol;
+      FILTERS[col] = FILTERS[col] || {};
+      FILTERS[col].dates = ta.value;
+      if (!FILTERS[col].dates?.trim() && !FILTERS[col].start?.trim() && !FILTERS[col].end?.trim()) delete FILTERS[col];
+      onFiltersChanged(false);
+    }, 250));
+  });
+  grid.querySelectorAll("[data-drange-col]").forEach(inp => {
+    inp.addEventListener("change", () => {
+      const col = inp.dataset.drangeCol;
+      FILTERS[col] = FILTERS[col] || {};
+      FILTERS[col][inp.dataset.bound] = inp.value.trim();
+      if (!FILTERS[col].dates?.trim() && !FILTERS[col].start?.trim() && !FILTERS[col].end?.trim()) delete FILTERS[col];
+      onFiltersChanged(false);
+    });
+  });
+
+  // Chips
+  grid.querySelectorAll(".chip").forEach(ch => {
+    ch.addEventListener("click", () => {
+      const col = ch.dataset.col;
+      const val = ch.dataset.val;
+      const arr = new Set(FILTERS[col] || []);
+      if (arr.has(val)) arr.delete(val); else arr.add(val);
+      if (arr.size) FILTERS[col] = Array.from(arr); else delete FILTERS[col];
+      onFiltersChanged();
+    });
+  });
+
+  // Quick K group buttons
+  grid.querySelectorAll("[data-quick-k]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const prefix = btn.dataset.quickK;
+      const kField = META.filter_groups[0].fields.find(x => x.col === "K");
+      const vals = kField.options.map(o => o.value).filter(v => v.startsWith(prefix));
+      const cur = new Set(FILTERS["K"] || []);
+      const allSelected = vals.every(v => cur.has(v));
+      if (allSelected) vals.forEach(v => cur.delete(v)); else vals.forEach(v => cur.add(v));
+      if (cur.size) FILTERS["K"] = Array.from(cur); else delete FILTERS["K"];
+      onFiltersChanged();
+    });
+  });
+
+  // Mini search
+  grid.querySelectorAll("[data-filter-search]").forEach(inp => {
+    inp.addEventListener("input", () => {
+      const col = inp.dataset.filterSearch;
+      const q = inp.value.trim().toLowerCase();
+      const listEl = grid.querySelector(`[data-chiplist="${col}"]`);
+      listEl.querySelectorAll(".chip").forEach(ch => {
+        ch.style.display = ch.textContent.toLowerCase().includes(q) ? "" : "none";
+      });
+    });
+  });
+
+  // Numeric range
+  grid.querySelectorAll("[data-range-col]").forEach(inp => {
+    inp.addEventListener("change", () => {
+      const col = inp.dataset.rangeCol;
+      FILTERS[col] = FILTERS[col] || {};
+      FILTERS[col][inp.dataset.bound] = inp.value.trim();
+      if (!FILTERS[col].min && !FILTERS[col].max) delete FILTERS[col];
+      onFiltersChanged();
+    });
+  });
+
+  // Text filter
+  grid.querySelectorAll("[data-text-col]").forEach(inp => {
+    inp.addEventListener("input", debounce(() => {
+      const col = inp.dataset.textCol;
+      FILTERS[col] = FILTERS[col] || {};
+      FILTERS[col].text = inp.value;
+      if (!FILTERS[col].text.trim() && !FILTERS[col].non_empty_only) delete FILTERS[col];
+      onFiltersChanged(false);
+    }, 250));
+  });
+  grid.querySelectorAll("[data-nonempty-col]").forEach(cb => {
+    cb.addEventListener("change", () => {
+      const col = cb.dataset.nonemptyCol;
+      FILTERS[col] = FILTERS[col] || {};
+      FILTERS[col].non_empty_only = cb.checked;
+      if (!FILTERS[col].text?.trim() && !FILTERS[col].non_empty_only) delete FILTERS[col];
+      onFiltersChanged();
+    });
+  });
+
+  // Clear single column
+  grid.querySelectorAll("[data-clear-col]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      delete FILTERS[btn.dataset.clearCol];
+      onFiltersChanged();
+    });
+  });
+}
+
+async function onFiltersChanged(rerender = true) {
+  const activeCols = Object.keys(FILTERS).filter(isFilterActive);
+  document.getElementById("activeFilterCount").textContent =
+    activeCols.length ? `已啟用 ${activeCols.length} 個篩選欄位` : "未設定篩選";
+  if (rerender) {
+    renderFilterTabs();
+    renderFilterGrid();
+  }
+  const resp = await fetch("/api/filter_count", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ filters: FILTERS }),
+  });
+  const data = await resp.json();
+  if (!resp.ok || data.error) {
+    document.getElementById("matchCountBadge").textContent = `格式提示：${data.error || "請檢查日期或數字"}`;
+    return;
+  }
+  document.getElementById("matchCountBadge").textContent =
+    `符合：${data.matched_records.toLocaleString()} / ${data.total_records.toLocaleString()} 筆 (${data.unique_stocks} 隻股)`;
+}
+
+// ==================== Events ====================
+function bindEvents() {
+  document.getElementById("filterToggle").addEventListener("click", () => {
+    const body = document.getElementById("filterBody");
+    const open = body.classList.toggle("open");
+    document.getElementById("filterToggleArrow").textContent =
+      (open ? "▾ " : "▸ ") + "條件篩選（Column A、C–K、Q–Y、AA–AF）";
+  });
+
+  document.getElementById("btnResetFilters").addEventListener("click", () => {
+    FILTERS = {};
+    onFiltersChanged();
+  });
+
+  document.getElementById("btnSearch").addEventListener("click", runSearch);
+  document.getElementById("queryStock").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      document.getElementById("acList").style.display = "none";
+      runSearch();
+    }
+  });
+
+  document.getElementById("btnPreload").addEventListener("click", async () => {
+    await fetch("/api/preload", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ force_refresh: false }),
+    });
+    pollPreloadStatus();
+  });
+
+  document.getElementById("xlsxUpload").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const origLabel = e.target.parentElement;
+    origLabel.style.opacity = "0.6";
+    try {
+      const buf = await file.arrayBuffer();
+      const resp = await fetch("/api/upload_sheet", {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: buf,
+      });
+      const data = await resp.json();
+      if (!resp.ok || data.error) {
+        alert(data.error || "上傳失敗");
+      } else {
+        alert(`已成功上傳並更新試算表！共載入 ${data.total_records.toLocaleString()} 筆記錄（${data.total_stocks} 隻港股）。`);
+        location.reload();
+      }
+    } catch (err) {
+      alert("上傳連線錯誤：" + err.message);
+    } finally {
+      origLabel.style.opacity = "1";
+      e.target.value = "";
+    }
+  });
+
+  document.getElementById("toggleSwings").addEventListener("change", (e) => {
+    SHOW_SWINGS = e.target.checked;
+    redrawPair("query");
+    redrawPair("match");
+  });
+
+  document.getElementById("btnViewCompare").addEventListener("click", () => setViewMode("compare"));
+  document.getElementById("btnViewSingle").addEventListener("click", () => setViewMode("single"));
+  setViewMode("compare");
+
+  window.addEventListener("resize", debounce(() => {
+    redrawPair("query");
+    redrawPair("match");
+  }, 120));
+}
+
+function setViewMode(mode) {
+  VIEW_MODE = mode;
+  const grid = document.getElementById("chartsGrid");
+  const qCol = document.getElementById("queryChartCol");
+  if (mode === "single") {
+    grid.classList.add("single");
+    qCol.style.display = "none";
+  } else {
+    grid.classList.remove("single");
+    qCol.style.display = "flex";
+  }
+  document.getElementById("btnViewCompare").className = mode === "compare" ? "btn btn-sm btn-primary" : "btn btn-sm";
+  document.getElementById("btnViewSingle").className = mode === "single" ? "btn btn-sm btn-primary" : "btn btn-sm";
+  setTimeout(() => { redrawPair("query"); redrawPair("match"); }, 30);
+}
+
+// ==================== Preload Polling ====================
+async function pollPreloadStatus() {
+  if (PRELOAD_TIMER) clearTimeout(PRELOAD_TIMER);
+  try {
+    const resp = await fetch("/api/preload_status");
+    const st = await resp.json();
+    updateCacheBadge(st.cached_stocks, st.total_stocks);
+
+    const wrap = document.getElementById("progressWrap");
+    const btn = document.getElementById("btnPreload");
+    if (st.running) {
+      wrap.style.display = "flex";
+      btn.disabled = true;
+      const pct = st.total ? Math.round((st.done / st.total) * 100) : 0;
+      document.getElementById("progressFill").style.width = pct + "%";
+      document.getElementById("progressPct").textContent = `${pct}% (${st.done}/${st.total})`;
+      document.getElementById("progressText").textContent =
+        `正在下載股價快取：${st.current || ""} ${st.failed ? `(失敗 ${st.failed})` : ""}`;
+      PRELOAD_TIMER = setTimeout(pollPreloadStatus, 900);
+    } else {
+      btn.disabled = false;
+      if (st.message) {
+        wrap.style.display = "flex";
+        document.getElementById("progressFill").style.width = "100%";
+        document.getElementById("progressPct").textContent = "完成";
+        document.getElementById("progressText").textContent = st.message;
+        setTimeout(() => { wrap.style.display = "none"; }, 4000);
+      } else {
+        wrap.style.display = "none";
+      }
+    }
+  } catch (_e) {}
+}
+
+// ==================== Search Execution ====================
+async function runSearch() {
+  const dateVal = document.getElementById("queryDate").value.trim();
+  const stockVal = document.getElementById("queryStock").value.trim();
+  const mode = document.getElementById("simMode").value;
+  const topN = parseInt(document.getElementById("topN").value, 10);
+  const excludeSame = document.getElementById("excludeSameDay").checked;
+
+  if (!dateVal || !stockVal) {
+    alert("請輸入查詢日期同股票編號（或股票名稱）");
+    return;
+  }
+
+  const btn = document.getElementById("btnSearch");
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner"></span>計算中...`;
+  document.getElementById("resultsInfo").textContent = "正在下載未快取股票並計算 3 個月 K 線相似度...";
+
+  try {
+    const resp = await fetch("/api/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        date: dateVal,
+        ticker: stockVal,
+        mode,
+        top_n: topN,
+        filters: FILTERS,
+        exclude_same_day: excludeSame,
+      }),
+    });
+    const data = await resp.json();
+    if (!resp.ok || data.error) {
+      alert(data.error || "比對失敗");
+      document.getElementById("resultsInfo").textContent = data.error || "比對失敗";
+      return;
+    }
+
+    if (data.cached_stocks !== undefined) {
+      updateCacheBadge(data.cached_stocks, data.total_stocks);
+    }
+
+    const q = data.query;
+    document.getElementById("queryColTitle").textContent = `目標：${q.name} (${q.ticker})`;
+    document.getElementById("queryColSub").textContent = `${q.chart.start_date} ~ ${q.chart.end_date}（${q.chart.stock.length}日）`;
+    document.getElementById("qStockName").textContent = `${q.name} (${q.ticker}) — K線 · 10EMA · 20EMA · 成交量 · KDJ`;
+
+    CHARTS.query.stockBars = q.chart.stock || [];
+    CHARTS.query.hsiBars = q.chart.hsi || [];
+    CHARTS.query.markerDate = null;
+    CHARTS.query.swingMarkers = computeSwingMarkers(CHARTS.query.stockBars, CHARTS.query.hsiBars, null);
+    CHARTS.query.hoverIdx = -1;
+    redrawPair("query");
+
+    SEARCH_RESULTS = data.results || [];
+    document.getElementById("resultsInfo").textContent =
+      `已比對 ${data.evaluated.toLocaleString()} / ${data.matched_total.toLocaleString()} 筆，顯示前 ${SEARCH_RESULTS.length} 筆`;
+    document.getElementById("elapsedInfo").textContent = `耗時 ${data.elapsed_sec}s`;
+
+    renderResultsTable();
+    if (SEARCH_RESULTS.length > 0) {
+      selectResult(0);
+    } else {
+      document.getElementById("detailCard").style.display = "none";
+    }
+  } catch (err) {
+    alert("連線錯誤：" + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "開始比對";
+  }
+}
+
+function renderResultsTable() {
+  const el = document.getElementById("resultsList");
+  if (!SEARCH_RESULTS.length) {
+    el.innerHTML = `<div class="empty-state">目前篩選條件下沒有符合的歷史記錄。</div>`;
+    return;
+  }
+
+  const rowsHtml = SEARCH_RESULTS.map((r, idx) => {
+    const kVal = r.cols.K || "";
+    const kCls = kVal.startsWith("+ve") ? "tag-pos" : kVal.startsWith("-ve") ? "tag-neg" : kVal ? "tag-eq" : "";
+    const tip = `價 ${r.sub_scores.price}% · EMA ${r.sub_scores.ema}% · KDJ ${r.sub_scores.kdj}% · 量 ${r.sub_scores.volume}%`;
+    return `
+      <tr class="${idx === SELECTED_RANK ? "selected" : ""}" data-idx="${idx}" title="${tip}">
+        <td class="ctr" style="color:var(--muted)">${r.rank}</td>
+        <td class="num" style="color:#5eead4; font-weight:600">${r.similarity.toFixed(1)}%</td>
+        <td class="ctr">${r.date}</td>
+        <td>${escapeHtml(r.stock_name)} <span style="color:var(--accent); font-family:ui-monospace,monospace;">(${r.ticker.replace(".HK","")})</span></td>
+        <td class="ctr ${kCls}">${escapeHtml(kVal)}</td>
+        <td class="num">${escapeHtml(r.cols.M || "")}</td>
+        <td class="num">${escapeHtml(r.cols.N || "")}</td>
+        <td class="num">${escapeHtml(r.cols.O || "")}</td>
+        <td class="ctr">${escapeHtml(r.cols.C || "")}</td>
+      </tr>
+    `;
+  }).join("");
+
+  el.innerHTML = `
+    <table class="res-table">
+      <thead>
+        <tr>
+          <th class="ctr">#</th>
+          <th class="num">相似度</th>
+          <th class="ctr">日期</th>
+          <th>股票</th>
+          <th class="ctr">賺/蝕</th>
+          <th class="num">P0</th>
+          <th class="num">P1</th>
+          <th class="num">P5</th>
+          <th class="ctr">量</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  `;
+
+  el.querySelectorAll("tbody tr").forEach(tr => {
+    tr.addEventListener("click", () => selectResult(parseInt(tr.dataset.idx, 10)));
+  });
+}
+
+async function selectResult(idx) {
+  SELECTED_RANK = idx;
+  document.querySelectorAll("table.res-table tbody tr").forEach(tr => {
+    tr.classList.toggle("selected", parseInt(tr.dataset.idx, 10) === idx);
+  });
+
+  const item = SEARCH_RESULTS[idx];
+  if (!item) return;
+
+  document.getElementById("matchColTitle").textContent = `#${item.rank} ${item.stock_name} (${item.ticker})`;
+  document.getElementById("matchColSub").textContent = "載入前 3 個月 + 後 10 交易日圖表中...";
+  const pill = document.getElementById("matchSimPill");
+  pill.style.display = "inline-block";
+  pill.textContent = `相似度 ${item.similarity.toFixed(1)}%`;
+
+  renderRecordDetails(item);
+
+  const resp = await fetch(`/api/chart?ticker=${encodeURIComponent(item.ticker)}&date=${encodeURIComponent(item.date)}&after=10`);
+  const chart = await resp.json();
+  if (chart.error) {
+    document.getElementById("matchColSub").textContent = chart.error;
+    return;
+  }
+
+  document.getElementById("matchColSub").textContent =
+    `${chart.start_date} ~ ${chart.end_date} (當日 ${item.date} +後${chart.after_days}日) | 價 ${item.sub_scores.price}% · EMA ${item.sub_scores.ema}% · KDJ ${item.sub_scores.kdj}%`;
+  document.getElementById("mStockName").textContent = `${item.stock_name} (${item.ticker}) — K線 · 10EMA · 20EMA · 成交量 · KDJ`;
+
+  CHARTS.match.stockBars = chart.stock || [];
+  CHARTS.match.hsiBars = chart.hsi || [];
+  CHARTS.match.markerDate = item.date;
+  CHARTS.match.swingMarkers = computeSwingMarkers(CHARTS.match.stockBars, CHARTS.match.hsiBars, item.date);
+  CHARTS.match.hoverIdx = -1;
+  redrawPair("match");
+}
+
+function renderRecordDetails(item) {
+  const card = document.getElementById("detailCard");
+  card.style.display = "block";
+  document.getElementById("detailTitle").textContent =
+    `Google Sheet 記錄詳情（第 ${item.id} 列）— ${item.date} ${item.stock_name} (${item.ticker})`;
+
+  const keys = ["C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","AA","AC","AD","AE","AF","AG","AH"];
+  const grid = document.getElementById("detailGrid");
+  grid.innerHTML = keys
+    .filter(k => item.cols[k])
+    .map(k => `
+      <div class="detail-kv">
+        <span class="detail-k"><span class="col-tag">${k}</span>${escapeHtml(META.column_labels[k] || k)}</span>
+        <span class="detail-v">${escapeHtml(item.cols[k])}</span>
+      </div>
+    `).join("");
+
+  const notes = [];
+  if (item.cols.Z) notes.push(`<div><strong style="color:var(--accent)">[Z] 賺蝕原因定性：</strong>${escapeHtml(item.cols.Z)}</div>`);
+  if (item.cols.AB) notes.push(`<div><strong style="color:var(--accent)">[AB] Note：</strong>${escapeHtml(item.cols.AB)}</div>`);
+  if (item.cols.AI) notes.push(`<div><strong style="color:var(--accent)">[AI] 事後補充：</strong>${escapeHtml(item.cols.AI)}</div>`);
+  document.getElementById("detailNotes").innerHTML = notes.join("") || `<div style="color:var(--muted)">無額外文字備註</div>`;
+}
+
+// ==================== Recent Swing Peak / Trough Detection ====================
+function findRecentSwingIndices(bars, endIdx) {
+  if (!bars || endIdx < 2) return [null, null];
+  const limit = Math.min(endIdx, bars.length - 1);
+  const findExt = (isPeak) => {
+    for (const halfW of [4, 3, 2]) {
+      for (let i = limit - 1; i >= 1; i--) {
+        const b = bars[i];
+        if (!b) continue;
+        const loI = Math.max(0, i - halfW);
+        const hiI = Math.min(limit, i + halfW);
+        const win = [];
+        for (let j = loI; j <= hiI; j++) if (bars[j]) win.push(bars[j]);
+        if (win.length < 3) continue;
+        if (isPeak) {
+          if (b.high >= Math.max(...win.map(x => x.high))) return i;
+        } else {
+          if (b.low <= Math.min(...win.map(x => x.low))) return i;
+        }
+      }
+    }
+    const startTail = Math.max(0, limit - 29);
+    let bestIdx = null;
+    for (let i = startTail; i <= limit; i++) {
+      if (!bars[i]) continue;
+      if (bestIdx === null) { bestIdx = i; continue; }
+      if (isPeak ? bars[i].high > bars[bestIdx].high : bars[i].low < bars[bestIdx].low) bestIdx = i;
+    }
+    return bestIdx;
+  };
+  return [findExt(true), findExt(false)];
+}
+
+function computeSwingMarkers(stockBars, hsiBars, markerDate) {
+  if (!stockBars || !stockBars.length) return [];
+  let endIdx = stockBars.length - 1;
+  if (markerDate) {
+    for (let i = 0; i < stockBars.length; i++) {
+      if (stockBars[i] && stockBars[i].date <= markerDate) endIdx = i;
+    }
+  }
+  const markers = [];
+  const [sPk, sTr] = findRecentSwingIndices(stockBars, endIdx);
+  const [hPk, hTr] = findRecentSwingIndices(hsiBars, endIdx);
+  if (sPk !== null) markers.push({ idx: sPk, label: "股頂", color: "#22d3ee" });
+  if (sTr !== null) markers.push({ idx: sTr, label: "股底", color: "#4ade80" });
+  if (hPk !== null) markers.push({ idx: hPk, label: "市頂", color: "#f472b6" });
+  if (hTr !== null) markers.push({ idx: hTr, label: "市底", color: "#fb923c" });
+  return markers;
+}
+
+// ==================== High-DPI Synchronized Canvas Chart Engine ====================
+const PAD = { left: 8, right: 56, top: 8, bottom: 18 };
+
+function setupCanvasHover(pairKey, stockCanvasId, hsiCanvasId) {
+  const cStock = document.getElementById(stockCanvasId);
+  const cHsi = document.getElementById(hsiCanvasId);
+
+  function handleX(clientX, canvas) {
+    const state = CHARTS[pairKey];
+    const n = state.stockBars.length;
+    if (!n) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const plotW = rect.width - PAD.left - PAD.right;
+    if (plotW <= 0) return;
+    const idx = Math.max(0, Math.min(n - 1, Math.floor(((x - PAD.left) / plotW) * n)));
+    if (state.hoverIdx !== idx) {
+      state.hoverIdx = idx;
+      redrawPair(pairKey);
+    }
+  }
+  function onLeave() {
+    const state = CHARTS[pairKey];
+    if (state.hoverIdx !== -1) {
+      state.hoverIdx = -1;
+      redrawPair(pairKey);
+    }
+  }
+  [cStock, cHsi].forEach(c => {
+    c.addEventListener("mousemove", e => handleX(e.clientX, c));
+    c.addEventListener("mouseleave", onLeave);
+    c.addEventListener("touchmove", e => {
+      if (e.touches && e.touches[0]) handleX(e.touches[0].clientX, c);
+    }, { passive: true });
+    c.addEventListener("touchend", onLeave);
+  });
+}
+
+function redrawPair(pairKey) {
+  const state = CHARTS[pairKey];
+  const isQuery = pairKey === "query";
+  const cStock = document.getElementById(isQuery ? "qStockCanvas" : "mStockCanvas");
+  const cHsi = document.getElementById(isQuery ? "qHsiCanvas" : "mHsiCanvas");
+  const rStock = document.getElementById(isQuery ? "qStockReadout" : "mStockReadout");
+  const rHsi = document.getElementById(isQuery ? "qHsiReadout" : "mHsiReadout");
+
+  drawTechnicalChart(cStock, state.stockBars, state.hoverIdx, false, state.markerDate, state.swingMarkers);
+  drawTechnicalChart(cHsi, state.hsiBars, state.hoverIdx, true, state.markerDate, state.swingMarkers);
+
+  updateReadout(rStock, state.stockBars, state.hoverIdx, false);
+  updateReadout(rHsi, state.hsiBars, state.hoverIdx, true);
+}
+
+function updateReadout(el, bars, hoverIdx, isIndex) {
+  if (!bars || !bars.length) { el.innerHTML = ""; return; }
+  const idx = hoverIdx >= 0 && hoverIdx < bars.length ? hoverIdx : bars.length - 1;
+  const b = bars[idx];
+  if (!b) { el.innerHTML = ""; return; }
+  const cls = b.pct >= 0 ? "price-up" : "price-down";
+  const sign = b.pct >= 0 ? "+" : "";
+  const priceStr = isIndex ? b.close.toFixed(1) : b.close.toFixed(2);
+  el.innerHTML = `
+    <span style="color:var(--muted)">${b.date}</span>
+    <span class="${cls}">${priceStr}</span>
+    <span class="${cls}">(${sign}${b.pct.toFixed(2)}%)</span>
+  `;
+}
+
+function drawTechnicalChart(canvas, bars, hoverIdx, isIndex, markerDate, swingMarkers) {
+  const dpr = window.devicePixelRatio || 1;
+  const cssW = canvas.parentElement.clientWidth || 500;
+  // Match desktop proportions: Stock 330px, enlarged HSI 310px
+  const cssH = isIndex ? 310 : 330;
+  canvas.style.width = cssW + "px";
+  canvas.style.height = cssH + "px";
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = "#0b0f14";
+  ctx.fillRect(0, 0, cssW, cssH);
+
+  const valid = (bars || []).filter(Boolean);
+  if (!valid.length) {
+    ctx.fillStyle = "#64748b";
+    ctx.font = "12px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("暫無數據", cssW / 2, cssH / 2);
+    return;
+  }
+
+  const n = bars.length;
+  const plotX = PAD.left;
+  const plotW = cssW - PAD.left - PAD.right;
+  const step = plotW / n;
+  const candleW = Math.max(2, Math.min(9.5, step * 0.65));
+
+  const usableH = cssH - PAD.top - PAD.bottom;
+  const gap = 7;
+  let priceTop = PAD.top, priceH, volTop = 0, volH = 0, kdjTop, kdjH;
+
+  if (isIndex) {
+    // HSI chart: NO volume panel; K-line 75% + KDJ 25%
+    priceH = Math.round((usableH - gap) * 0.75);
+    kdjTop = priceTop + priceH + gap;
+    kdjH = Math.max(24, usableH - priceH - gap);
+  } else {
+    // Stock chart: K-line 70% + compact Volume 12% + compact KDJ 18%
+    priceH = Math.round((usableH - gap * 2) * 0.70);
+    volTop = priceTop + priceH + gap;
+    volH = Math.max(16, Math.round((usableH - gap * 2) * 0.12));
+    kdjTop = volTop + volH + gap;
+    kdjH = Math.max(20, usableH - priceH - volH - gap * 2);
+  }
+
+  const xAt = i => plotX + (i + 0.5) * step;
+
+  // --- Background vertical dotted lines (drawn BEHIND candlesticks so wicks stay crisp) ---
+  if (SHOW_SWINGS && swingMarkers && swingMarkers.length) {
+    const usedX = [];
+    for (const m of swingMarkers) {
+      if (m.idx >= 0 && m.idx < n) {
+        const sx = Math.round(xAt(m.idx)) + 0.5;
+        ctx.save();
+        ctx.setLineDash([2, 4]);
+        ctx.strokeStyle = m.color;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(sx, PAD.top); ctx.lineTo(sx, cssH - PAD.bottom); ctx.stroke();
+        ctx.restore();
+
+        let tier = 0;
+        for (const u of usedX) {
+          if (Math.abs(u.x - sx) < 28 && u.tier === tier) tier++;
+        }
+        usedX.push({ x: sx, tier });
+        ctx.fillStyle = m.color;
+        ctx.font = "bold 9px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(m.label, sx + 2, PAD.top + 10 + tier * 11);
+      }
+    }
+  }
+
+  // Subtle target date dotted line (low-contrast & behind candles)
+  if (markerDate) {
+    let mIdx = -1;
+    for (let i = 0; i < n; i++) {
+      if (bars[i] && bars[i].date <= markerDate) mIdx = i;
+    }
+    if (mIdx >= 0 && mIdx < n - 1) {
+      const mx = Math.round(xAt(mIdx)) + 0.5;
+      ctx.save();
+      ctx.setLineDash([1, 4]);
+      ctx.strokeStyle = "#57534e";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(mx, PAD.top); ctx.lineTo(mx, cssH - PAD.bottom); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = "#a8a29e";
+      ctx.font = "9px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("當日", mx, PAD.top + 8);
+    }
+  }
+
+  // --- 1. Price + EMA10 + EMA20 ---
+  let pMin = Infinity, pMax = -Infinity;
+  for (const b of valid) {
+    pMin = Math.min(pMin, b.low, b.ema10, b.ema20);
+    pMax = Math.max(pMax, b.high, b.ema10, b.ema20);
+  }
+  const pPad = (pMax - pMin) * 0.06 || 1;
+  pMin -= pPad; pMax += pPad;
+  const yPrice = v => priceTop + (1 - (v - pMin) / (pMax - pMin)) * priceH;
+
+  ctx.strokeStyle = "#1a222d";
+  ctx.lineWidth = 1;
+  ctx.fillStyle = "#64748b";
+  ctx.font = "10px ui-monospace, monospace";
+  ctx.textAlign = "left";
+  for (let g = 0; g <= 4; g++) {
+    const val = pMin + ((pMax - pMin) * g) / 4;
+    const y = Math.round(yPrice(val)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(plotX, y); ctx.lineTo(plotX + plotW, y); ctx.stroke();
+    ctx.fillText(isIndex ? val.toFixed(0) : val.toFixed(2), plotX + plotW + 4, y + 3);
+  }
+
+  for (let i = 0; i < n; i++) {
+    const b = bars[i];
+    if (!b) continue;
+    const x = xAt(i);
+    const color = b.close >= b.open ? "#26a69a" : "#ef5350";
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, yPrice(b.high)); ctx.lineTo(x, yPrice(b.low)); ctx.stroke();
+    const yO = yPrice(b.open), yC = yPrice(b.close);
+    ctx.fillRect(x - candleW / 2, Math.min(yO, yC), candleW, Math.max(1.2, Math.abs(yO - yC)));
+  }
+
+  drawLine(ctx, bars, xAt, b => yPrice(b.ema10), "#f59e0b", 1.4);
+  drawLine(ctx, bars, xAt, b => yPrice(b.ema20), "#38bdf8", 1.4);
+
+  // --- 2. Volume (Stock only; omitted on HSI) ---
+  if (!isIndex && volH > 0) {
+    ctx.strokeStyle = "#1e2733";
+    ctx.beginPath(); ctx.moveTo(plotX, volTop - 3.5); ctx.lineTo(plotX + plotW, volTop - 3.5); ctx.stroke();
+    let vMax = 1;
+    for (const b of valid) vMax = Math.max(vMax, b.volume || 0);
+    for (let i = 0; i < n; i++) {
+      const b = bars[i];
+      if (!b) continue;
+      const x = xAt(i);
+      const h = ((b.volume || 0) / vMax) * Math.max(1, volH - 2);
+      ctx.fillStyle = b.close >= b.open ? "rgba(38,166,154,0.68)" : "rgba(239,83,80,0.68)";
+      ctx.fillRect(x - candleW / 2, volTop + volH - h, candleW, h);
+    }
+    ctx.fillStyle = "#64748b";
+    ctx.textAlign = "left";
+    ctx.fillText("VOL", plotX + plotW + 4, volTop + 9);
+  }
+
+  // --- 3. KDJ (9,3,3) ---
+  ctx.strokeStyle = "#1e2733";
+  ctx.beginPath(); ctx.moveTo(plotX, kdjTop - 3.5); ctx.lineTo(plotX + plotW, kdjTop - 3.5); ctx.stroke();
+
+  let kMin = 0, kMax = 100;
+  for (const b of valid) {
+    kMin = Math.min(kMin, b.k, b.d, b.j);
+    kMax = Math.max(kMax, b.k, b.d, b.j);
+  }
+  const yKdj = v => kdjTop + (1 - (v - kMin) / Math.max(1, kMax - kMin)) * kdjH;
+
+  ctx.save();
+  ctx.setLineDash([3, 3]);
+  ctx.strokeStyle = "#263244";
+  ctx.textAlign = "left";
+  for (const lvl of [20, 50, 80]) {
+    if (lvl >= kMin && lvl <= kMax) {
+      const y = Math.round(yKdj(lvl)) + 0.5;
+      ctx.beginPath(); ctx.moveTo(plotX, y); ctx.lineTo(plotX + plotW, y); ctx.stroke();
+      ctx.fillStyle = "#64748b";
+      ctx.fillText(String(lvl), plotX + plotW + 4, y + 3);
+    }
+  }
+  ctx.restore();
+
+  drawLine(ctx, bars, xAt, b => yKdj(b.k), "#f8fafc", 1.2);
+  drawLine(ctx, bars, xAt, b => yKdj(b.d), "#f59e0b", 1.2);
+  drawLine(ctx, bars, xAt, b => yKdj(b.j), "#c084fc", 1.2);
+
+  // --- X-Axis dates ---
+  ctx.fillStyle = "#64748b";
+  ctx.textAlign = "center";
+  const tickCount = Math.min(5, n);
+  for (let t = 0; t < tickCount; t++) {
+    const idx = Math.round((t * (n - 1)) / Math.max(1, tickCount - 1));
+    if (bars[idx]) ctx.fillText(bars[idx].date.slice(5), xAt(idx), cssH - 4);
+  }
+
+  // --- Synchronized Vertical Dashed Crosshair ---
+  if (hoverIdx >= 0 && hoverIdx < n && bars[hoverIdx]) {
+    const cx = Math.round(xAt(hoverIdx)) + 0.5;
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "rgba(226, 232, 240, 0.72)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx, PAD.top); ctx.lineTo(cx, cssH - PAD.bottom); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawLine(ctx, bars, xAt, yFn, color, width) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  let started = false;
+  for (let i = 0; i < bars.length; i++) {
+    const b = bars[i];
+    if (!b) { started = false; continue; }
+    const x = xAt(i), y = yFn(b);
+    if (!started) { ctx.moveTo(x, y); started = true; }
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+// ==================== Helpers ====================
+function escapeHtml(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+function escapeAttr(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+}
+function debounce(fn, ms) {
+  let t;
+  return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+}
+
+init();
+</script>
+</body>
+</html>

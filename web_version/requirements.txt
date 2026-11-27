@@ -1,0 +1,1 @@
+# Pure Python 3.12 standard library — no third-party packages required.
